@@ -126,6 +126,7 @@ def reviser(state: State):
 
 def route_after_review(state: State):
     """The loop controller."""
+    # Decide whether to revise again or end the loop.
     if state["decision"] == "PASS":
         return "done"
     if state["revision_count"] >= MAX_REVISIONS:
