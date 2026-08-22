@@ -97,6 +97,7 @@ def reviewer(state: State):
 
 def reviser(state: State):
     """Agent 3: improve the answer using reviewer feedback."""
+    # Reviser applies reviewer feedback to improve the draft.
     response = model.invoke(
         [
             {
