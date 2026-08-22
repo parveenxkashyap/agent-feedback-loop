@@ -45,6 +45,7 @@ class State(TypedDict):
 
 def writer(state: State):
     """Agent 1: create the first answer."""
+    # Writer generates an initial beginner-friendly explanation.
     response = model.invoke(
         [
             {
