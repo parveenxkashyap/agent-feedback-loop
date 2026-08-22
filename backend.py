@@ -70,6 +70,7 @@ def writer(state: State):
 # Verifier in the loop
 def reviewer(state: State):
     """Agent 2: evaluate the current answer."""
+    # Reviewer checks the draft against beginner-friendly rules.
     review = reviewer_model.invoke(
         [
             {
