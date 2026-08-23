@@ -20,7 +20,7 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
 class RunRequest(BaseModel):
-    topic: str = Field(min_length=2, max_length=300)
+    topic: str = Field(min_length=2, max_length=300, description="Topic to explain")
 
 
 @app.get("/", response_class=HTMLResponse)
