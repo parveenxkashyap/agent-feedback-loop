@@ -13,6 +13,8 @@ function escapeHtml(value = "") {
     return div.innerHTML;
 }
 
+// Render a single workflow event into the timeline.
+
 function setStatus(message, isError = false) {
     statusBox.textContent = message;
     statusBox.classList.remove("hidden", "error");
