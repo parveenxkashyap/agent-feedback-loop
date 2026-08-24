@@ -26,7 +26,7 @@ The app runs a simple Writer → Reviewer → Reviser agent loop to generate an 
 - A Groq API key configured in a `.env` file
 - `pip` installed
 
-## Installation
+## Quick start
 
 ```bash
 conda create -n loop-agent python=3.11 -y
