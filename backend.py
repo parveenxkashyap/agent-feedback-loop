@@ -155,6 +155,7 @@ graph = builder.compile()
 
 def run_workflow(topic: str):
     """Run the graph and return data that both the CLI and FastAPI UI can use."""
+    # Compile the initial state for the workflow execution.
     initial_state: State = {
         "topic": topic,
         "draft": "",
