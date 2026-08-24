@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 load_dotenv()
 
 
-MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 MAX_REVISIONS = int(os.getenv("MAX_REVISIONS", "2"))
 
 

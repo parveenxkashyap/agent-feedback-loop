@@ -40,12 +40,12 @@ Create a `.env` file in the project root with the following values:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=groq/compound-mini
 MAX_REVISIONS=2
 ```
 
 - `GROQ_API_KEY` — required API key for Groq
-- `GROQ_MODEL` — model name to use (default: `llama-3.3-70b-versatile`)
+- `GROQ_MODEL` — model name to use (default: `groq/compound-mini`)
 - `MAX_REVISIONS` — number of revisions allowed before stopping the loop
 
 ## Running locally
