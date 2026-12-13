@@ -1,3 +1,4 @@
+from functools import lru_cache
 import os
 from typing import Literal, TypedDict
 
@@ -10,16 +11,61 @@ from pydantic import BaseModel, Field
 load_dotenv()
 
 
+class ConfigurationError(RuntimeError):
+    """Raised when required runtime configuration is missing or invalid."""
+
+
+def _parse_non_negative_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ConfigurationError(f"{name} must be an integer, got {raw!r}.") from exc
+    if value < 0:
+        raise ConfigurationError(f"{name} must be non-negative, got {value}.")
+    return value
+
+
+def _parse_positive_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ConfigurationError(f"{name} must be a number, got {raw!r}.") from exc
+    if value <= 0:
+        raise ConfigurationError(f"{name} must be positive, got {value}.")
+    return value
+
+
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-MAX_REVISIONS = int(os.getenv("MAX_REVISIONS", "2"))
+MAX_REVISIONS = _parse_non_negative_int("MAX_REVISIONS", 2)
+REQUEST_TIMEOUT = _parse_positive_float("GROQ_TIMEOUT", 30.0)
 
 
-model = ChatGroq(
-    model=MODEL,
-    temperature=0,
-    api_key=os.getenv("GROQ_API_KEY"),
-)
+@lru_cache(maxsize=1)
+def get_model() -> ChatGroq:
+    """Lazily create the ChatGroq client so importing the module does not require an API key."""
+    api_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    if not api_key or api_key == "your_groq_api_key_here":
+        raise ConfigurationError(
+            "GROQ_API_KEY is not configured. Set a valid key in your environment or .env file."
+        )
+    return ChatGroq(
+        model=MODEL,
+        temperature=0,
+        api_key=api_key,
+        timeout=REQUEST_TIMEOUT,
+        max_retries=2,
+    )
 
+
+def get_reviewer_model():
+    """Return the structured-output reviewer model."""
+    return get_model().with_structured_output(Review)
 
 
 class Review(BaseModel):
@@ -29,9 +75,6 @@ class Review(BaseModel):
     feedback: str = Field(
         description="Short, specific feedback. Empty string when decision is PASS."
     )
-
-
-reviewer_model = model.with_structured_output(Review)
 
 
 class State(TypedDict):
@@ -46,7 +89,7 @@ class State(TypedDict):
 def writer(state: State):
     """Agent 1: create the first answer."""
     # Writer generates an initial beginner-friendly explanation.
-    response = model.invoke(
+    response = get_model().invoke(
         [
             {
                 "role": "system",
@@ -71,7 +114,7 @@ def writer(state: State):
 def reviewer(state: State):
     """Agent 2: evaluate the current answer."""
     # Reviewer checks the draft against beginner-friendly rules.
-    review = reviewer_model.invoke(
+    review = get_reviewer_model().invoke(
         [
             {
                 "role": "system",
@@ -98,7 +141,7 @@ def reviewer(state: State):
 def reviser(state: State):
     """Agent 3: improve the answer using reviewer feedback."""
     # Reviser applies reviewer feedback to improve the draft.
-    response = model.invoke(
+    response = get_model().invoke(
         [
             {
                 "role": "system",
@@ -134,23 +177,29 @@ def route_after_review(state: State):
     return "revise"
 
 
+def build_graph():
+    """Build and compile the multi-agent feedback loop graph."""
+    builder = StateGraph(State)
+    builder.add_node("writer", writer)
+    builder.add_node("reviewer", reviewer)
+    builder.add_node("reviser", reviser)
+
+    builder.add_edge(START, "writer")
+    builder.add_edge("writer", "reviewer")
+    builder.add_conditional_edges(
+        "reviewer",
+        route_after_review,
+        {"revise": "reviser", "done": END},
+    )
+    builder.add_edge("reviser", "reviewer")
+
+    return builder.compile()
 
 
-builder = StateGraph(State)
-builder.add_node("writer", writer)
-builder.add_node("reviewer", reviewer)
-builder.add_node("reviser", reviser)
-
-builder.add_edge(START, "writer")
-builder.add_edge("writer", "reviewer")
-builder.add_conditional_edges(
-    "reviewer",
-    route_after_review,
-    {"revise": "reviser", "done": END},
-)
-builder.add_edge("reviser", "reviewer")
-
-graph = builder.compile()
+@lru_cache(maxsize=1)
+def get_graph():
+    """Return the compiled workflow graph."""
+    return build_graph()
 
 
 def run_workflow(topic: str):
@@ -167,7 +216,7 @@ def run_workflow(topic: str):
     final_state = initial_state.copy()
     events = []
 
-    for update in graph.stream(initial_state, stream_mode="updates"):
+    for update in get_graph().stream(initial_state, stream_mode="updates"):
         for node_name, values in update.items():
             final_state.update(values)
             events.append(
